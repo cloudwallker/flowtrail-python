@@ -226,11 +226,14 @@ class Store:
             self.event(db, run_id, "RUN_QUEUED")
             return self._detail(db, tenant_id, run_id)
 
-    def list_runs(self, tenant_id):
+    def list_runs(self, tenant_id, status=None, limit=100):
+        query = "SELECT id,name,status,created_at,updated_at,error FROM runs WHERE tenant_id=?"
+        params = [tenant_id]
+        if status is not None:
+            query += " AND status=?"
+            params.append(status)
         with self.connection() as db:
-            return [dict(row) for row in db.execute(
-                "SELECT id,name,status,created_at,updated_at,error FROM runs WHERE tenant_id=? ORDER BY created_at DESC,id DESC LIMIT 100",
-                (tenant_id,))]
+            return [dict(row) for row in db.execute(query + " ORDER BY created_at DESC,id DESC LIMIT ?", (*params, limit))]
 
     def _detail(self, db, tenant_id, run_id):
         row = self.require_run(db, tenant_id, run_id)
