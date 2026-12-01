@@ -241,3 +241,5 @@ The repository includes a multi-stage [Dockerfile](Dockerfile) that builds the R
 This project continues the workflow concepts of the author's [Java FlowTrail Server](https://github.com/cloudwallker/flowtrail-server), with new Python source written with AI coding assistance. It is a focused implementation; source code and the checks above define its current capabilities. See [NOTICE](NOTICE) for the reference revision and attribution.
 
 The original contributor notice is retained in [LICENSE](LICENSE), and project code uses the MIT license. Dependencies retain their own licenses and are installed separately.
+
+Use `GET /api/runs?status=failed&limit=20` to inspect the latest failed runs in your tenant. Both filters are optional. `limit` accepts 1–100 and defaults to 100.

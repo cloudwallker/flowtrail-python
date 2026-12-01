@@ -153,8 +153,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {'items': await db.call('audit', current, before)}
 
     @app.get("/api/runs")
-    async def list_runs(current: Annotated[dict, Depends(identity)]):
-        return {"items": await db.call('list_runs', current["tenant_id"])}
+    async def list_runs(current: Annotated[dict, Depends(identity)],
+                        status: Literal['queued', 'running', 'succeeded', 'failed', 'interrupted'] | None = None,
+                        limit: Annotated[int, Query(ge=1, le=100)] = 100):
+        return {"items": await db.call('list_runs', current["tenant_id"], status, limit)}
 
     @app.post("/api/runs", status_code=202)
     async def submit(body: SubmitRun, current: Annotated[dict, Depends(writer)],

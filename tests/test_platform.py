@@ -66,6 +66,18 @@ class PlatformTests(unittest.TestCase):
             time.sleep(0.01)
         self.fail(f"Run did not settle: {result}")
 
+    def test_run_list_status_and_limit(self):
+        self.wait_run(self.create()["id"])
+        self.wait_run(self.create()["id"])
+        self.create(token=self.b)
+        def listing(params):
+            return self.client.get("/api/runs", params=params, headers=self.headers(self.viewer))
+        self.assertEqual(len(listing({"status": "succeeded", "limit": 1}).json()["items"]), 1)
+        self.assertEqual(len(listing({"status": "succeeded"}).json()["items"]), 2)
+        self.assertEqual(listing({"status": "failed"}).json()["items"], [])
+        self.assertEqual(listing({"limit": 101}).status_code, 422)
+        self.assertEqual(listing({"status": "unknown"}).status_code, 422)
+
     def test_authentication_and_client_cannot_choose_tenant(self):
         self.assertEqual(self.client.get("/api/me").status_code, 401)
         self.assertEqual(self.client.get("/api/me", headers=self.headers("bogus")).status_code, 401)
