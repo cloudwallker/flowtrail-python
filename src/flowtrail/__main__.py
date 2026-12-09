@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+from pathlib import Path
 import sys
 
 from .config import Settings
@@ -18,8 +20,26 @@ def main() -> int:
     serve = commands.add_parser("serve", help="Run one server process for this SQLite database")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
+    validate = commands.add_parser("validate", help="Validate a submission file without starting the server")
+    validate.add_argument("file", type=Path)
     args = parser.parse_args()
     try:
+        if args.command == "validate":
+            from pydantic import ValidationError
+            from .models import SubmitRun
+
+            try:
+                submission = SubmitRun.model_validate_json(args.file.read_bytes())
+            except (ValueError, OSError) as exc:
+                if isinstance(exc, ValidationError):
+                    for issue in exc.errors(include_input=False, include_context=False, include_url=False):
+                        print(issue["msg"], file=sys.stderr)
+                else:
+                    print("Cannot read the submission file.", file=sys.stderr)
+                return 1
+            print(json.dumps({"name": submission.workflow.name, "nodes": len(submission.workflow.nodes),
+                              "inputs": len(submission.inputs)}, ensure_ascii=True))
+            return 0
         settings = Settings.from_env()
         if args.command == "bootstrap":
             token = Store(settings).issue_token(args.tenant, args.role, ttl_seconds=args.ttl_seconds)

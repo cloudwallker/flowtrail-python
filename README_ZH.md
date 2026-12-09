@@ -241,3 +241,5 @@ npm run build
 本项目延续本人 [Java FlowTrail Server](https://github.com/cloudwallker/flowtrail-server) 的工作流思路，Python 源码在 AI 编程助手协助下编写。项目采用聚焦实现，当前能力以源码和上述验证为准。参考版本与来源说明见 [NOTICE](NOTICE)。
 
 [LICENSE](LICENSE) 保留原贡献者署名，项目代码采用 MIT 许可。第三方依赖分别安装并保留各自许可证。
+
+运行 `python -m flowtrail validate examples/report-workflow.json` 可离线检查提交文件的字段、依赖图和输入引用，输出工作流名称、节点数和输入数。
