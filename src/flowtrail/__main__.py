@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+from pathlib import Path
 import sys
 
 from .config import Settings
@@ -18,8 +20,56 @@ def main() -> int:
     serve = commands.add_parser("serve", help="Run one server process for this SQLite database")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
+    validate = commands.add_parser("validate", help="Validate a submission file without starting the server")
+    validate.add_argument("file", type=Path)
+    validate.add_argument("--stages", action="store_true",
+                          help="Show dependency layers without running the workflow")
+    validate.add_argument("--timeout-path", action="store_true",
+                          help="Show a dependency chain with the highest sum of node timeouts")
     args = parser.parse_args()
     try:
+        if args.command == "validate":
+            from pydantic import ValidationError
+            from .models import SubmitRun
+
+            try:
+                submission = SubmitRun.model_validate_json(args.file.read_bytes())
+            except (ValueError, OSError) as exc:
+                if isinstance(exc, ValidationError):
+                    for issue in exc.errors(include_input=False, include_context=False, include_url=False):
+                        print(issue["msg"], file=sys.stderr)
+                else:
+                    print("Cannot read the submission file.", file=sys.stderr)
+                return 1
+            summary = {"name": submission.workflow.name, "nodes": len(submission.workflow.nodes),
+                       "inputs": len(submission.inputs)}
+            if args.stages or args.timeout_path:
+                from decimal import Decimal
+                from graphlib import TopologicalSorter
+
+                graph = TopologicalSorter({node.id: node.depends_on for node in submission.workflow.nodes})
+                graph.prepare()
+                stages = []
+                while graph.is_active():
+                    ready = sorted(graph.get_ready())
+                    stages.append(ready)
+                    graph.done(*ready)
+                if args.stages:
+                    summary["stages"] = stages
+                if args.timeout_path:
+                    nodes = {node.id: node for node in submission.workflow.nodes}
+                    paths = {}
+                    for stage in stages:
+                        for name in stage:
+                            node = nodes[name]
+                            seconds, chain = max((paths[dep] for dep in node.depends_on),
+                                                 default=(Decimal(0), []))
+                            timeout = Decimal(str(node.config.get("timeout_seconds", 10)))
+                            paths[name] = (seconds + timeout, chain + [name])
+                    seconds, chain = max(paths.values())
+                    summary["timeout_path"] = {"nodes": chain, "seconds": float(seconds)}
+            print(json.dumps(summary, ensure_ascii=True))
+            return 0
         settings = Settings.from_env()
         if args.command == "bootstrap":
             token = Store(settings).issue_token(args.tenant, args.role, ttl_seconds=args.ttl_seconds)
