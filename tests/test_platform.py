@@ -43,6 +43,19 @@ class PlatformTests(unittest.TestCase):
     def headers(self, token=None, **extra):
         return {"Authorization": "Bearer " + (token or self.a), **extra}
 
+    def test_page_before_run_with_equal_times_and_tenant_isolation(self):
+        with self.store.connection(True) as db:
+            db.executemany(
+                "INSERT INTO runs VALUES(?, 'alpha', 'demo', ?, '{}', NULL, 'hash', 't', 't', NULL)",
+                [('a', 'failed'), ('b', 'succeeded'), ('c', 'failed'), ('d', 'failed')])
+        path = "/api/runs?status=failed&limit=2"
+        first = self.client.get(path, headers=self.headers(self.viewer)).json()["items"]
+        self.assertEqual([row["id"] for row in first], ["d", "c"])
+        second = self.client.get(path + "&before=c", headers=self.headers()).json()["items"]
+        self.assertEqual([row["id"] for row in second], ["a"])
+        self.assertEqual(self.client.get(path + "&before=c", headers=self.headers(self.b)).status_code, 404)
+        self.assertEqual(self.client.get(path + "&before=", headers=self.headers()).status_code, 422)
+
     def workflow(self, nodes=None, name="demo"):
         return {"workflow": {"name": name, "nodes": nodes or [
             {"id": "first", "type": "text", "depends_on": [],

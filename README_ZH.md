@@ -249,3 +249,5 @@ npm run build
 `validate FILE --timeout-path` 离线列出节点超时总和最大的依赖链。未指定超时的节点按 10 秒计算，结果不含排队、重试和并行分支间的资源争用。
 
 使用 `GET /api/runs?status=failed&limit=20` 查看当前租户最近的失败任务。状态与数量均可省略，数量范围为 1–100，默认 100。
+
+按创建时间从新到旧翻页时，将本页最后一个 ID 传入 `GET /api/runs?status=failed&limit=20&before=RUN_ID`，并保持筛选条件不变。同一时间按 ID 降序排列，游标不存在或属于其他租户时返回 404。

@@ -249,3 +249,5 @@ Run `python -m flowtrail validate examples/report-workflow.json --stages` to pre
 `validate FILE --timeout-path` identifies a dependency chain with the highest sum of configured timeouts (10 seconds per unspecified node). This offline estimate excludes retries, queue delays and parallel branch contention.
 
 Use `GET /api/runs?status=failed&limit=20` to inspect the latest failed runs in your tenant. Both filters are optional. `limit` accepts 1–100 and defaults to 100.
+
+To page through older runs, pass the last ID from the current page as `before` in `GET /api/runs?status=failed&limit=20&before=RUN_ID`. Keep the same filter. Ties use descending IDs. A missing or other-tenant cursor returns 404.

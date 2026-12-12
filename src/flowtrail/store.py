@@ -49,7 +49,8 @@ class Store:
                     idempotency_key TEXT, request_hash TEXT NOT NULL,
                     created_at TEXT NOT NULL, updated_at TEXT NOT NULL, error TEXT,
                     UNIQUE(tenant_id,idempotency_key));
-                CREATE INDEX IF NOT EXISTS runs_tenant ON runs(tenant_id,created_at);
+                CREATE INDEX IF NOT EXISTS runs_tenant_order ON runs(tenant_id,created_at,id);
+                CREATE INDEX IF NOT EXISTS runs_tenant_status_order ON runs(tenant_id,status,created_at,id);
                 CREATE TABLE IF NOT EXISTS nodes(
                     run_id TEXT NOT NULL REFERENCES runs(id), id TEXT NOT NULL,
                     position INTEGER NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL,
@@ -226,13 +227,20 @@ class Store:
             self.event(db, run_id, "RUN_QUEUED")
             return self._detail(db, tenant_id, run_id)
 
-    def list_runs(self, tenant_id, status=None, limit=100):
+    def list_runs(self, tenant_id, status=None, limit=100, before=None):
         query = "SELECT id,name,status,created_at,updated_at,error FROM runs WHERE tenant_id=?"
         params = [tenant_id]
         if status is not None:
             query += " AND status=?"
             params.append(status)
         with self.connection() as db:
+            if before is not None:
+                anchor = db.execute("SELECT created_at FROM runs WHERE tenant_id=? AND id=?",
+                                    (tenant_id, before)).fetchone()
+                if anchor is None:
+                    raise StoreError(404, "Run not found")
+                query += " AND (created_at,id) < (?,?)"
+                params.extend((anchor["created_at"], before))
             return [dict(row) for row in db.execute(query + " ORDER BY created_at DESC,id DESC LIMIT ?", (*params, limit))]
 
     def _detail(self, db, tenant_id, run_id):
