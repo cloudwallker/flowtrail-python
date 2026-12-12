@@ -245,3 +245,5 @@ The original contributor notice is retained in [LICENSE](LICENSE), and project c
 Run `python -m flowtrail validate examples/report-workflow.json` to check a submission against the API model and print its workflow name and node/input counts. Validation runs offline and creates no database.
 
 Run `python -m flowtrail validate examples/report-workflow.json --stages` to preview dependency layers offline. The example groups risks and summary after prepare. A layer shows parallelism allowed by the graph. Runtime concurrency still depends on resource limits.
+
+`validate FILE --timeout-path` identifies a dependency chain with the highest sum of configured timeouts (10 seconds per unspecified node). This offline estimate excludes retries, queue delays and parallel branch contention.

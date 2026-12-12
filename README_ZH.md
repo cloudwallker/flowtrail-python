@@ -245,3 +245,5 @@ npm run build
 运行 `python -m flowtrail validate examples/report-workflow.json` 可离线检查提交文件的字段、依赖图和输入引用，输出工作流名称、节点数和输入数。
 
 使用 `python -m flowtrail validate examples/report-workflow.json --stages` 离线预览依赖层次。示例中 risks 与 summary 在 prepare 完成后进入同一层。实际并发度仍受运行时资源限制。
+
+`validate FILE --timeout-path` 离线列出节点超时总和最大的依赖链。未指定超时的节点按 10 秒计算，结果不含排队、重试和并行分支间的资源争用。

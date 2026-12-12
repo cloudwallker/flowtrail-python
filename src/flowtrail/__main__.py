@@ -24,6 +24,8 @@ def main() -> int:
     validate.add_argument("file", type=Path)
     validate.add_argument("--stages", action="store_true",
                           help="Show dependency layers without running the workflow")
+    validate.add_argument("--timeout-path", action="store_true",
+                          help="Show a dependency chain with the highest sum of node timeouts")
     args = parser.parse_args()
     try:
         if args.command == "validate":
@@ -41,7 +43,8 @@ def main() -> int:
                 return 1
             summary = {"name": submission.workflow.name, "nodes": len(submission.workflow.nodes),
                        "inputs": len(submission.inputs)}
-            if args.stages:
+            if args.stages or args.timeout_path:
+                from decimal import Decimal
                 from graphlib import TopologicalSorter
 
                 graph = TopologicalSorter({node.id: node.depends_on for node in submission.workflow.nodes})
@@ -51,7 +54,20 @@ def main() -> int:
                     ready = sorted(graph.get_ready())
                     stages.append(ready)
                     graph.done(*ready)
-                summary["stages"] = stages
+                if args.stages:
+                    summary["stages"] = stages
+                if args.timeout_path:
+                    nodes = {node.id: node for node in submission.workflow.nodes}
+                    paths = {}
+                    for stage in stages:
+                        for name in stage:
+                            node = nodes[name]
+                            seconds, chain = max((paths[dep] for dep in node.depends_on),
+                                                 default=(Decimal(0), []))
+                            timeout = Decimal(str(node.config.get("timeout_seconds", 10)))
+                            paths[name] = (seconds + timeout, chain + [name])
+                    seconds, chain = max(paths.values())
+                    summary["timeout_path"] = {"nodes": chain, "seconds": float(seconds)}
             print(json.dumps(summary, ensure_ascii=True))
             return 0
         settings = Settings.from_env()
