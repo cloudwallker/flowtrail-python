@@ -24,3 +24,18 @@ class ValidateSubmissionTests(unittest.TestCase):
             failed = subprocess.run([*cmd, str(source)], capture_output=True, cwd=temp)
             self.assertEqual(failed.returncode, 1)
             self.assertFalse(failed.stdout)
+
+    def test_dependency_stages_are_deterministic_and_exclude_inputs(self):
+        data = json.loads((ROOT / "examples/report-workflow.json").read_text(encoding="utf-8"))
+        data["workflow"]["nodes"].reverse()
+        data["inputs"]["topic"] = "sample-input-do-not-print"
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "workflow.json"
+            source.write_text(json.dumps(data), encoding="utf-8")
+            cmd = [sys.executable, "-m", "flowtrail", "validate", str(source)]
+            self.assertNotIn("stages", json.loads(subprocess.check_output(cmd, cwd=temp)))
+            out = subprocess.check_output([*cmd, "--stages"], cwd=temp)
+            self.assertNotIn(b"sample-input-do-not-print", out)
+            self.assertEqual(json.loads(out)["stages"],
+                             [["prepare"], ["risks", "summary"], ["report"]])
+            self.assertEqual(list(Path(temp).iterdir()), [source])

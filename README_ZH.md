@@ -243,3 +243,5 @@ npm run build
 [LICENSE](LICENSE) 保留原贡献者署名，项目代码采用 MIT 许可。第三方依赖分别安装并保留各自许可证。
 
 运行 `python -m flowtrail validate examples/report-workflow.json` 可离线检查提交文件的字段、依赖图和输入引用，输出工作流名称、节点数和输入数。
+
+使用 `python -m flowtrail validate examples/report-workflow.json --stages` 离线预览依赖层次。示例中 risks 与 summary 在 prepare 完成后进入同一层。实际并发度仍受运行时资源限制。

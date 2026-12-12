@@ -22,6 +22,8 @@ def main() -> int:
     serve.add_argument("--port", type=int, default=8000)
     validate = commands.add_parser("validate", help="Validate a submission file without starting the server")
     validate.add_argument("file", type=Path)
+    validate.add_argument("--stages", action="store_true",
+                          help="Show dependency layers without running the workflow")
     args = parser.parse_args()
     try:
         if args.command == "validate":
@@ -37,8 +39,20 @@ def main() -> int:
                 else:
                     print("Cannot read the submission file.", file=sys.stderr)
                 return 1
-            print(json.dumps({"name": submission.workflow.name, "nodes": len(submission.workflow.nodes),
-                              "inputs": len(submission.inputs)}, ensure_ascii=True))
+            summary = {"name": submission.workflow.name, "nodes": len(submission.workflow.nodes),
+                       "inputs": len(submission.inputs)}
+            if args.stages:
+                from graphlib import TopologicalSorter
+
+                graph = TopologicalSorter({node.id: node.depends_on for node in submission.workflow.nodes})
+                graph.prepare()
+                stages = []
+                while graph.is_active():
+                    ready = sorted(graph.get_ready())
+                    stages.append(ready)
+                    graph.done(*ready)
+                summary["stages"] = stages
+            print(json.dumps(summary, ensure_ascii=True))
             return 0
         settings = Settings.from_env()
         if args.command == "bootstrap":
